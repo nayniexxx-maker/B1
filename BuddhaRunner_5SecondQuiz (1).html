@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Buddha Runner Timed Quiz</title>
+<style>
+body{margin:0;overflow:hidden;font-family:Arial;background:#87CEEB}
+canvas{display:block}
+#hud{position:fixed;top:10px;left:10px;background:#ffffffdd;padding:10px;border-radius:10px}
+#start,#modal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#start{flex-direction:column;background:linear-gradient(#87CEEB,#EAF9FF)}
+#modal{display:none;background:rgba(0,0,0,.55)}
+.card{background:#fff;padding:20px;border-radius:12px;width:90%;max-width:500px}
+button{display:block;width:100%;padding:12px;margin:8px 0}
+</style>
+</head>
+<body>
+<div id="start">
+<h1>🏃 Buddha Runner</h1>
+<p>ชนสิ่งกีดขวาง = ตอบคำถาม 1 ข้อ ภายใน 5 วินาที</p>
+<button onclick="startGame()">เริ่มเกม</button>
+</div>
+
+<div id="hud">
+คะแนน: <span id="score">0</span> |
+สูงสุด: <span id="high">0</span>
+</div>
+
+<canvas id="game"></canvas>
+
+<div id="modal">
+<div class="card">
+<h2>คำถามพระพุทธศาสนา</h2>
+<p id="question"></p>
+<p>⏳ เหลือเวลา <span id="timer">5</span> วินาที</p>
+<div id="answers"></div>
+</div>
+</div>
+
+<script>
+const canvas=document.getElementById('game');
+const ctx=canvas.getContext('2d');
+function resize(){canvas.width=innerWidth;canvas.height=innerHeight}
+resize();addEventListener('resize',resize);
+
+let score=0;
+let running=false;
+let high=+localStorage.getItem('buddha_highscore')||0;
+document.getElementById('high').textContent=high;
+
+const questions=[
+{q:"อริยสัจ 4 มีกี่ข้อ",a:"4",c:["2","3","4","5"]},
+{q:"พระพุทธเจ้าตรัสรู้ใต้ต้นอะไร",a:"ต้นโพธิ์",c:["ต้นโพธิ์","ต้นไทร","ต้นสัก","ต้นมะม่วง"]},
+{q:"ศีลข้อแรกคืออะไร",a:"ไม่ฆ่าสัตว์",c:["ไม่ดื่มสุรา","ไม่พูดโกหก","ไม่ฆ่าสัตว์","ไม่ลักทรัพย์"]},
+{q:"วันวิสาขบูชาเกี่ยวข้องกับใคร",a:"พระพุทธเจ้า",c:["พระพุทธเจ้า","พระอานนท์","พระสารีบุตร","พระอินทร์"]},
+{q:"พระรัตนตรัยประกอบด้วยอะไร",a:"พระพุทธ พระธรรม พระสงฆ์",c:["พระพุทธ พระธรรม พระสงฆ์","ศีล สมาธิ ปัญญา","ทาน ศีล ภาวนา","พ่อ แม่ ครู"]},
+{q:"ศาสดาของศาสนาพุทธคือใคร",a:"พระพุทธเจ้า",c:["พระพุทธเจ้า","พระอานนท์","พระโมคคัลลานะ","พระพรหม"]}
+];
+
+function beep(f,d){try{let a=new AudioContext(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=f;o.start();g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+d/1000);o.stop(a.currentTime+d/1000);}catch(e){}}
+
+const player={x:120,y:0,w:50,h:80,vy:0,j:false};
+const obstacle={x:0,w:45,h:70,speed:8};
+
+function resetObstacle(){obstacle.x=canvas.width+200;}
+resetObstacle();
+
+function jump(){
+ if(!running||player.j) return;
+ player.vy=-16; player.j=true; beep(700,120);
+}
+addEventListener('keydown',e=>{if(e.code==='Space')jump();});
+addEventListener('touchstart',jump);
+addEventListener('mousedown',jump);
+
+function gameOver(msg){
+ if(score>high){
+   localStorage.setItem('buddha_highscore',score);
+ }
+ alert(msg+"\nคะแนน: "+score);
+ location.reload();
+}
+
+function askQuestion(){
+ running=false;
+ beep(180,300);
+
+ const q=questions[Math.floor(Math.random()*questions.length)];
+
+ document.getElementById('question').textContent=q.q;
+ const answers=document.getElementById('answers');
+ answers.innerHTML='';
+
+ let time=5;
+ document.getElementById('timer').textContent=time;
+
+ const cd=setInterval(()=>{
+   time--;
+   document.getElementById('timer').textContent=time;
+   if(time<=0){
+      clearInterval(cd);
+      document.getElementById('modal').style.display='none';
+      gameOver('หมดเวลา');
+   }
+ },1000);
+
+ q.c.forEach(choice=>{
+   const btn=document.createElement('button');
+   btn.textContent=choice;
+
+   btn.onclick=()=>{
+      clearInterval(cd);
+
+      if(choice===q.a){
+         score+=20;
+         document.getElementById('modal').style.display='none';
+         resetObstacle();
+         running=true;
+         beep(1000,150);
+      }else{
+         gameOver('ตอบผิด');
+      }
+   };
+
+   answers.appendChild(btn);
+ });
+
+ document.getElementById('modal').style.display='flex';
+}
+
+function startGame(){
+ document.getElementById('start').style.display='none';
+ player.y=canvas.height-130;
+ running=true;
+}
+
+function update(){
+ if(!running)return;
+
+ player.vy+=0.8;
+ player.y+=player.vy;
+
+ let ground=canvas.height-130;
+ if(player.y>ground){
+   player.y=ground;
+   player.vy=0;
+   player.j=false;
+ }
+
+ obstacle.x-=obstacle.speed;
+
+ if(obstacle.x<-100){
+   score++;
+   resetObstacle();
+   obstacle.speed+=0.1;
+ }
+
+ if(
+   player.x<obstacle.x+obstacle.w &&
+   player.x+player.w>obstacle.x &&
+   player.y+player.h>canvas.height-50-obstacle.h
+ ){
+   askQuestion(); // ชน 1 ครั้ง = สุ่ม 1 คำถามใหม่ทุกครั้ง
+ }
+
+ document.getElementById('score').textContent=score;
+}
+
+function draw(){
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+
+ ctx.fillStyle='#4CAF50';
+ ctx.fillRect(0,canvas.height-50,canvas.width,50);
+
+ ctx.fillStyle='#8B4513';
+ ctx.fillRect(obstacle.x,canvas.height-50-obstacle.h,obstacle.w,obstacle.h);
+
+ ctx.fillStyle='#FFD7B5';
+ ctx.beginPath();
+ ctx.arc(player.x+25,player.y+15,15,0,Math.PI*2);
+ ctx.fill();
+
+ ctx.fillStyle='black';
+ ctx.fillRect(player.x+12,player.y+2,26,8);
+
+ ctx.fillStyle='white';
+ ctx.fillRect(player.x+10,player.y+30,30,25);
+
+ ctx.fillStyle='navy';
+ ctx.fillRect(player.x+10,player.y+55,30,18);
+}
+
+(function loop(){
+ requestAnimationFrame(loop);
+ update();
+ draw();
+})();
+</script>
+</body>
+</html>
