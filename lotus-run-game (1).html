@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>วิ่งหลบบัว ปริศนาธรรม</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700;800&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --gold:#E8B64B;
+    --gold-light:#F6D98A;
+    --saffron:#D9622B;
+    --jade:#0B3B36;
+    --dusk:#241248;
+    --cream:#FBF3DD;
+    --ink:#1c1030;
+    --pink:#FFC1D9;
+    --pink-deep:#FF8FB3;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:#0a0714;}
+  body{
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-family:'Sarabun',sans-serif;
+    padding:14px;
+  }
+  #stage{
+    position:relative;
+    width:100%;
+    max-width:960px;
+    aspect-ratio:16/9;
+    border-radius:20px;
+    overflow:hidden;
+    box-shadow:0 0 0 1px rgba(232,182,75,.35), 0 0 70px rgba(232,182,75,.18), 0 30px 70px rgba(0,0,0,.65);
+    background:#1a0f2e;
+    touch-action:none;
+    user-select:none;
+  }
+  canvas{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    display:block;
+    cursor:pointer;
+  }
+
+  /* ---------- HUD ---------- */
+  #hud{
+    position:absolute;
+    top:0;left:0;right:0;
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    padding:14px 16px;
+    z-index:5;
+    pointer-events:none;
+    font-family:'Kanit',sans-serif;
+  }
+  #scoreBox{
+    color:var(--gold-light);
+    font-weight:700;
+    font-size:clamp(15px,2.4vw,22px);
+    text-shadow:0 0 12px rgba(232,182,75,.6), 0 2px 4px rgba(0,0,0,.6);
+    letter-spacing:.5px;
+  }
+  #scoreBox span{display:block;font-size:.55em;font-weight:500;color:var(--cream);opacity:.75;letter-spacing:1px;}
+  #livesBox{display:flex;gap:6px;align-items:center;pointer-events:auto;}
+  .life-icon{width:24px;height:24px;filter:drop-shadow(0 0 4px rgba(255,150,190,.7));transition:opacity .3s,filter .3s;}
+  .life-icon.lost{opacity:.18;filter:grayscale(1) brightness(.6);}
+  #muteBtn{
+    margin-left:10px;
+    pointer-events:auto;
+    width:32px;height:32px;
+    border-radius:50%;
+    border:1.5px solid rgba(232,182,75,.5);
+    background:rgba(20,12,35,.55);
+    color:var(--gold-light);
+    font-size:14px;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;
+  }
+
+  #hint{
+    position:absolute;
+    bottom:10px;left:0;right:0;
+    text-align:center;
+    color:var(--cream);
+    opacity:.65;
+    font-size:clamp(10px,1.6vw,13px);
+    z-index:4;
+    pointer-events:none;
+    letter-spacing:.5px;
+  }
+
+  /* ---------- Mobile jump button ---------- */
+  #jumpBtn{
+    position:absolute;
+    right:16px;bottom:16px;
+    width:64px;height:64px;
+    border-radius:50%;
+    background:linear-gradient(180deg,var(--gold-light),var(--saffron));
+    border:2px solid rgba(255,255,255,.4);
+    color:#2a160a;
+    font-family:'Kanit',sans-serif;
+    font-weight:700;
+    font-size:12px;
+    box-shadow:0 6px 16px rgba(217,98,43,.5);
+    z-index:6;
+    display:none;
+    align-items:center;justify-content:center;
+    cursor:pointer;
+  }
+  @media (pointer:coarse){
+    #jumpBtn{display:flex;}
+  }
+
+  /* ---------- Overlay panels ---------- */
+  .overlay{
+    position:absolute;inset:0;
+    display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 30%, rgba(60,30,70,.4), rgba(8,6,16,.86));
+    z-index:10;
+    padding:18px;
+  }
+  .overlay.hidden{display:none;}
+  .panel{
+    position:relative;
+    width:100%;
+    max-width:540px;
+    background:linear-gradient(160deg,#3a1f12 0%,#241248 100%);
+    border:2px solid var(--gold);
+    border-radius:18px;
+    padding:30px 28px 26px;
+    text-align:center;
+    box-shadow:0 0 0 1px rgba(232,182,75,.25) inset, 0 25px 60px rgba(0,0,0,.55);
+  }
+  .corner{position:absolute;width:30px;height:30px;opacity:.9;}
+  .corner svg{width:100%;height:100%;}
+  .corner.tl{top:-12px;left:-12px;}
+  .corner.tr{top:-12px;right:-12px;transform:scaleX(-1);}
+  .corner.bl{bottom:-12px;left:-12px;transform:scaleY(-1);}
+  .corner.br{bottom:-12px;right:-12px;transform:scale(-1,-1);}
+
+  .panel h1{
+    font-family:'Kanit',sans-serif;
+    font-weight:800;
+    font-size:clamp(24px,5vw,34px);
+    margin:4px 0 6px;
+    background:linear-gradient(180deg,var(--gold-light),var(--saffron));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    letter-spacing:.5px;
+  }
+  .panel .sub{
+    color:var(--cream);
+    opacity:.85;
+    font-size:clamp(12px,2.2vw,15px);
+    margin-bottom:18px;
+    line-height:1.6;
+  }
+  .panel .scoreFinal{
+    font-family:'Kanit',sans-serif;
+    color:var(--gold-light);
+    font-size:clamp(34px,8vw,52px);
+    font-weight:800;
+    margin:6px 0 4px;
+    text-shadow:0 0 18px rgba(232,182,75,.5);
+  }
+  .btn-main{
+    font-family:'Kanit',sans-serif;
+    font-weight:700;
+    font-size:clamp(15px,2.6vw,18px);
+    background:linear-gradient(180deg,var(--gold-light),var(--saffron));
+    color:#2a160a;
+    border:none;
+    padding:13px 38px;
+    border-radius:999px;
+    cursor:pointer;
+    box-shadow:0 8px 22px rgba(217,98,43,.45);
+    transition:transform .15s,box-shadow .15s;
+    margin-top:4px;
+  }
+  .btn-main:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(217,98,43,.55);}
+  .btn-main:active{transform:translateY(0) scale(.97);}
+
+  .howto{
+    text-align:left;
+    background:rgba(0,0,0,.22);
+    border-radius:12px;
+    padding:12px 16px;
+    margin:0 0 18px;
+    font-size:clamp(11px,2vw,13px);
+    color:var(--cream);
+    line-height:1.75;
+    opacity:.92;
+  }
+  .howto b{color:var(--gold-light);}
+
+  /* ---------- Quiz ---------- */
+  #quizPanel{max-width:580px;text-align:left;}
+  #quizPanel h2{
+    font-family:'Kanit',sans-serif;
+    color:var(--gold-light);
+    font-size:clamp(12px,2vw,14px);
+    letter-spacing:1.5px;
+    margin:0 0 10px;
+    text-align:center;
+    opacity:.85;
+  }
+  #questionText{
+    color:var(--cream);
+    font-size:clamp(15px,2.8vw,18px);
+    font-weight:600;
+    line-height:1.6;
+    margin:0 0 16px;
+    text-align:center;
+  }
+  #choices{display:flex;flex-direction:column;gap:10px;margin-bottom:6px;}
+  .choiceBtn{
+    display:flex;align-items:center;gap:10px;
+    text-align:left;
+    background:rgba(255,255,255,.06);
+    border:1.5px solid rgba(232,182,75,.35);
+    color:var(--cream);
+    border-radius:12px;
+    padding:11px 14px;
+    font-family:'Sarabun',sans-serif;
+    font-size:clamp(13px,2.4vw,15px);
+    cursor:pointer;
+    transition:background .15s,border-color .15s;
+  }
+  .choiceBtn .tag{
+    font-family:'Kanit',sans-serif;
+    font-weight:700;
+    color:var(--gold-light);
+    flex:0 0 auto;
+  }
+  .choiceBtn:hover:not(:disabled){background:rgba(232,182,75,.16);border-color:var(--gold);}
+  .choiceBtn:disabled{cursor:default;}
+  .choiceBtn.correct{background:rgba(72,180,110,.28);border-color:#5fd089;}
+  .choiceBtn.wrong{background:rgba(214,70,70,.3);border-color:#e07a7a;}
+
+  #feedback{
+    min-height:26px;
+    text-align:center;
+    font-weight:700;
+    font-family:'Kanit',sans-serif;
+    font-size:clamp(13px,2.4vw,15px);
+    margin:10px 0 4px;
+  }
+  #feedback.success{color:#7fe3a3;}
+  #feedback.fail{color:#ef9b9b;}
+  #continueBtn{display:none;margin:8px auto 0;}
+
+  @media (max-width:480px){
+    .panel{padding:22px 16px 20px;}
+  }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="hud">
+    <div id="scoreBox">0<span>คะแนน</span></div>
+    <div id="livesBox">
+      <button id="muteBtn" title="ปิด/เปิดเสียง">🔊</button>
+    </div>
+  </div>
+
+  <div id="hint">กด Space หรือแตะหน้าจอ เพื่อกระโดดข้ามดอกบัว</div>
+  <div id="jumpBtn">กระโดด<br>↑</div>
+
+  <!-- Start screen -->
+  <div id="startScreen" class="overlay">
+    <div class="panel">
+      <div class="corner tl"></div><div class="corner tr"></div>
+      <div class="corner bl"></div><div class="corner br"></div>
+      <h1>วิ่งหลบบัว ปริศนาธรรม</h1>
+      <div class="sub">เกมวิ่งหลบดอกบัว พร้อมเรียนรู้พระพุทธศาสนาไปด้วยกัน</div>
+      <div class="howto">
+        🪷 <b>กระโดดข้ามดอกบัว</b> ด้วยปุ่ม Space / ลูกศรขึ้น / แตะหน้าจอ<br>
+        🪷 ถ้าชนดอกบัว จะมี <b>คำถามธรรมะ</b> ให้ตอบ 1 ข้อ จากชุด 50 คำถาม<br>
+        🪷 ตอบถูกได้คะแนนเพิ่ม ตอบผิดเสียดอกบัวชีวิต 1 ดวง<br>
+        🪷 มีดอกบัวชีวิตทั้งหมด 3 ดวง ถ้าหมดเกมจะจบลง
+      </div>
+      <button id="startBtn" class="btn-main">เริ่มเกม</button>
+    </div>
+  </div>
+
+  <!-- Quiz screen -->
+  <div id="quizScreen" class="overlay hidden">
+    <div class="panel" id="quizPanel">
+      <div class="corner tl"></div><div class="corner tr"></div>
+      <div class="corner bl"></div><div class="corner br"></div>
+      <h2>คำถามธรรมะ</h2>
+      <div id="questionText"></div>
+      <div id="choices"></div>
+      <div id="feedback"></div>
+      <div style="text-align:center;">
+        <button id="continueBtn" class="btn-main">ต่อเกม</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game over screen -->
+  <div id="gameoverScreen" class="overlay hidden">
+    <div class="panel">
+      <div class="corner tl"></div><div class="corner tr"></div>
+      <div class="corner bl"></div><div class="corner br"></div>
+      <h1>จบเกมแล้ว</h1>
+      <div class="sub">ขอให้เจริญในธรรมยิ่ง ๆ ขึ้นไป 🪷</div>
+      <div class="scoreFinal" id="finalScore">0</div>
+      <div class="sub" style="margin-top:-6px;">คะแนนรวม</div>
+      <button id="restartBtn" class="btn-main">เล่นอีกครั้ง</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* =====================================================
+   LOTUS ICON (reused for corners + life icons)
+   ===================================================== */
+const LOTUS_SVG = `<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+  <g>
+    <path d="M20 36 C12 30 8 22 12 14 C14 18 17 21 20 22 C23 21 26 18 28 14 C32 22 28 30 20 36 Z" fill="#FF9EC0"/>
+    <path d="M20 22 C16 18 14 11 17 5 C19 9 20 13 20 16 C20 13 21 9 23 5 C26 11 24 18 20 22 Z" fill="#FFC1D9"/>
+    <circle cx="20" cy="20" r="3" fill="#F6D98A"/>
+  </g>
+</svg>`;
+document.querySelectorAll('.corner').forEach(c=>c.innerHTML=LOTUS_SVG);
+const livesBox = document.getElementById('livesBox');
+const lifeIcons = [];
+for(let i=0;i<3;i++){
+  const d = document.createElement('div');
+  d.className='life-icon';
+  d.innerHTML = LOTUS_SVG;
+  livesBox.insertBefore(d, document.getElementById('muteBtn'));
+  lifeIcons.push(d);
+}
+
+/* =====================================================
+   QUESTION BANK (50 ข้อ พระพุทธศาสนา)
+   ===================================================== */
+const QUESTIONS = [
+{q:"เจ้าชายสิทธัตถะประสูติที่สวนใด?",c:["สวนลุมพินีวัน","เวฬุวัน","อัมพวัน","เชตวัน"],a:0},
+{q:"สวนลุมพินีวัน สถานที่ประสูติของพระพุทธเจ้า ปัจจุบันอยู่ในประเทศใด?",c:["อินเดีย","เนปาล","ศรีลังกา","ภูฏาน"],a:1},
+{q:"เหตุการณ์ที่เจ้าชายสิทธัตถะทรงพบ คนแก่ คนเจ็บ คนตาย และสมณะ เรียกว่าอะไร?",c:["เทวทูต 4","มหานิมิต 4","อัศจรรย์ 4","ปาฏิหาริย์ 4"],a:0},
+{q:"การเสด็จออกผนวชของเจ้าชายสิทธัตถะ เรียกว่าอะไร?",c:["มหาภิเนษกรมณ์","มหาปรินิพพาน","มหาสมัย","มหาวงศ์"],a:0},
+{q:"ก่อนตรัสรู้ พระองค์ทรงบำเพ็ญทุกรกิริยาเป็นเวลากี่ปี?",c:["3 ปี","6 ปี","9 ปี","12 ปี"],a:1},
+{q:"ใครถวายข้าวมธุปายาสแก่พระพุทธเจ้าก่อนวันตรัสรู้?",c:["นางวิสาขา","นางสุชาดา","นางปชาบดี","นางขุชชุตตรา"],a:1},
+{q:"พระพุทธเจ้าตรัสรู้ใต้ต้นไม้ชนิดใด?",c:["ต้นสาละ","ต้นโพธิ์","ต้นมะม่วง","ต้นไทร"],a:1},
+{q:"สถานที่ตรัสรู้ของพระพุทธเจ้า ปัจจุบันเรียกว่าอะไร?",c:["พุทธคยา","สารนาถ","กุสินารา","ลุมพินี"],a:0},
+{q:"พระพุทธเจ้าตรัสรู้เมื่อพระชนมายุเท่าใด?",c:["29 พรรษา","35 พรรษา","45 พรรษา","80 พรรษา"],a:1},
+{q:"หลังตรัสรู้ พระพุทธเจ้าทรงแสดงปฐมเทศนาชื่อว่าอะไร?",c:["ธัมมจักกัปปวัตตนสูตร","อนัตตลักขณสูตร","มหาสติปัฏฐานสูตร","กาลามสูตร"],a:0},
+{q:"ปฐมเทศนาทรงแสดงแก่ใคร?",c:["ปัญจวัคคีย์","อสีติสาวก","พระเจ้าพิมพิสาร","พราหมณ์ 8 คน"],a:0},
+{q:"ปฐมเทศนาทรงแสดงที่ใด?",c:["ป่าอิสิปตนมฤคทายวัน","เวฬุวัน","เชตวัน","สวนลุมพินี"],a:0},
+{q:"พระพุทธเจ้าเสด็จดับขันธปรินิพพานที่เมืองใด?",c:["กุสินารา","ราชคฤห์","สาวัตถี","กบิลพัสดุ์"],a:0},
+{q:"พระพุทธเจ้าปรินิพพานใต้ต้นไม้ชนิดใด?",c:["ต้นโพธิ์","ต้นสาละ","ต้นมะขาม","ต้นตาล"],a:1},
+{q:"หลังตรัสรู้ พระพุทธเจ้าทรงเผยแผ่พระศาสนาเป็นเวลากี่ปี?",c:["25 ปี","35 ปี","45 ปี","50 ปี"],a:2},
+{q:"พระพุทธเจ้าปรินิพพานเมื่อพระชนมายุเท่าใด?",c:["60 พรรษา","70 พรรษา","80 พรรษา","90 พรรษา"],a:2},
+{q:"วันที่พระพุทธเจ้าประสูติ ตรัสรู้ และปรินิพพาน ตรงกับวันสำคัญใด?",c:["วันมาฆบูชา","วันวิสาขบูชา","วันอาสาฬหบูชา","วันอัฏฐมีบูชา"],a:1},
+{q:"วันอาสาฬหบูชา ระลึกถึงเหตุการณ์ใด?",c:["วันตรัสรู้","วันแสดงปฐมเทศนา","วันปรินิพพาน","วันเข้าพรรษา"],a:1},
+{q:"วันมาฆบูชา ระลึกถึงการประชุมพระสงฆ์ 1,250 รูป โดยมิได้นัดหมาย เรียกว่า?",c:["จาตุรงคสันนิบาต","สังฆสมาคม","ปวารณา","อุปสมบทหมู่"],a:0},
+{q:"วันเข้าพรรษาคือวันใด?",c:["ขึ้น 15 ค่ำ เดือน 6","แรม 1 ค่ำ เดือน 8","ขึ้น 15 ค่ำ เดือน 12","แรม 8 ค่ำ เดือน 6"],a:1},
+{q:"วันออกพรรษาคือวันใด?",c:["ขึ้น 15 ค่ำ เดือน 11","แรม 1 ค่ำ เดือน 8","ขึ้น 15 ค่ำ เดือน 6","แรม 8 ค่ำ เดือน 6"],a:0},
+{q:"การทอดกฐินทำได้ในช่วงเวลาใด?",c:["ก่อนเข้าพรรษา","ระหว่างพรรษา","หลังออกพรรษา 1 เดือน","วันวิสาขบูชา"],a:2},
+{q:"อริยสัจ 4 มีอะไรบ้าง?",c:["ทุกข์ สมุทัย นิโรธ มรรค","ศีล สมาธิ ปัญญา","ทาน บุญ กุศล","รูป นาม กรรม วิบาก"],a:0},
+{q:"มรรคมีองค์ 8 เรียกอีกชื่อหนึ่งว่าอะไร?",c:["พรหมวิหาร","มัชฌิมาปฏิปทา","โพธิปักขิยธรรม","สังคหวัตถุ"],a:1},
+{q:"ไตรลักษณ์ประกอบด้วยอะไร?",c:["อนิจจัง ทุกขัง อนัตตา","ศีล สมาธิ ปัญญา","กาย วาจา ใจ","ทาน ศีล ภาวนา"],a:0},
+{q:"ขันธ์ 5 มีอะไรบ้าง?",c:["รูป เวทนา สัญญา สังขาร วิญญาณ","ดิน น้ำ ลม ไฟ อากาศ","ตา หู จมูก ลิ้น กาย","ศีล สมาธิ ปัญญา เมตตา กรุณา"],a:0},
+{q:"ศีล 5 ข้อแรกห้ามทำสิ่งใด?",c:["ฆ่าสัตว์","ลักทรัพย์","พูดเท็จ","ดื่มสุรา"],a:0},
+{q:"พระรัตนตรัยประกอบด้วยอะไร?",c:["พุทธ ธรรม สงฆ์","ทาน ศีล ภาวนา","ศีล สมาธิ ปัญญา","โอวาทปาฏิโมกข์"],a:0},
+{q:"คัมภีร์สำคัญสูงสุดของพระพุทธศาสนาเรียกว่าอะไร?",c:["พระไตรปิฎก","อรรถกถา","ฎีกา","ปกรณ์วิเสส"],a:0},
+{q:"พระไตรปิฎกแบ่งออกเป็นกี่ส่วน?",c:["2 ส่วน","3 ส่วน","4 ส่วน","5 ส่วน"],a:1},
+{q:"นิกายหลักของพระพุทธศาสนามีกี่นิกาย?",c:["1 นิกาย","2 นิกาย","3 นิกาย","4 นิกาย"],a:1},
+{q:"ประเทศไทยนับถือพระพุทธศาสนานิกายใดเป็นส่วนใหญ่?",c:["มหายาน","เถรวาท","วัชรยาน","เซน"],a:1},
+{q:"ดอกบัวในพระพุทธศาสนาเป็นสัญลักษณ์ของสิ่งใด?",c:["ความร่ำรวย","ความบริสุทธิ์ หลุดพ้นจากกิเลส","อำนาจ","โชคลาง"],a:1},
+{q:"สังเวชนียสถาน 4 ตำบล เกี่ยวข้องกับเหตุการณ์ใด?",c:["ประสูติ ตรัสรู้ ปฐมเทศนา ปรินิพพาน","การเผยแผ่ศาสนา 4 ครั้ง","การสังคายนา 4 ครั้ง","เส้นทางจาริกบุญ 4 เส้นทาง"],a:0},
+{q:"พระอัครสาวกเบื้องขวา ผู้เลิศด้านปัญญา คือใคร?",c:["พระสารีบุตร","พระโมคคัลลานะ","พระอานนท์","พระมหากัสสปะ"],a:0},
+{q:"พระอัครสาวกเบื้องซ้าย ผู้เลิศด้านฤทธิ์ คือใคร?",c:["พระสารีบุตร","พระโมคคัลลานะ","พระราหุล","พระอุบาลี"],a:1},
+{q:"ใครเป็นพุทธอุปัฏฐาก ผู้คอยดูแลพระพุทธเจ้าอย่างใกล้ชิด?",c:["พระอานนท์","พระเทวทัต","พระองคุลิมาล","พระสารีบุตร"],a:0},
+{q:"พระมหากัสสปะเป็นประธานทำสังคายนาพระไตรปิฎกครั้งที่เท่าใด?",c:["ครั้งที่ 1","ครั้งที่ 2","ครั้งที่ 3","ครั้งที่ 4"],a:0},
+{q:"พระราหุลเป็นใครของพระพุทธเจ้า?",c:["พระโอรส","พระอนุชา","พระอุปัชฌาย์","ไม่เกี่ยวข้องกัน"],a:0},
+{q:"พรหมวิหาร 4 มีอะไรบ้าง?",c:["เมตตา กรุณา มุทิตา อุเบกขา","ทาน ศีล ภาวนา ปัญญา","สติ สมาธิ ปัญญา วิริยะ","ขันติ โสรัจจะ หิริ โอตตัปปะ"],a:0},
+{q:"\"เมตตา\" ในพรหมวิหาร 4 หมายถึงอะไร?",c:["ความสงสาร","ความปรารถนาให้ผู้อื่นมีความสุข","ความยินดีในความสำเร็จผู้อื่น","ความวางใจเป็นกลาง"],a:1},
+{q:"\"กรุณา\" ในพรหมวิหาร 4 หมายถึงอะไร?",c:["ความปรารถนาให้ผู้อื่นพ้นทุกข์","ความยินดี","ความวางเฉย","ความรัก"],a:0},
+{q:"อุโบสถศีลที่อุบาสกอุบาสิกาถือในวันพระ มีกี่ข้อ?",c:["5 ข้อ","8 ข้อ","10 ข้อ","227 ข้อ"],a:1},
+{q:"พระภิกษุถือศีลในปาฏิโมกข์ทั้งหมดกี่ข้อ?",c:["10 ข้อ","150 ข้อ","227 ข้อ","311 ข้อ"],a:2},
+{q:"กรรมฐานแบ่งเป็น 2 ประเภทหลัก คืออะไร?",c:["สมถะ และวิปัสสนา","ทาน และศีล","โลกิยะ และโลกุตระ","กุศล และอกุศล"],a:0},
+{q:"\"สังฆทาน\" หมายถึงการถวายสิ่งใด?",c:["ถวายเจาะจงพระภิกษุรูปใดรูปหนึ่ง","ถวายแก่สงฆ์โดยไม่เจาะจงตัวบุคคล","ถวายเฉพาะวันเกิด","ถวายเฉพาะวัดประจำตระกูล"],a:1},
+{q:"การบวชเรียกอีกอย่างหนึ่งว่าอะไร?",c:["อุปสมบท","ปวารณา","ปาฏิโมกข์","วิสุงคามสีมา"],a:0},
+{q:"พระพุทธศาสนาเชื่อว่าเข้าสู่ดินแดนสุวรรณภูมิ (ไทย) ในยุคแรกมาจากแผ่นดินใด?",c:["อินเดีย","จีน","ญี่ปุ่น","ทิเบต"],a:0},
+{q:"ต้นโพธิ์มีความสำคัญต่อพระพุทธศาสนาอย่างไร?",c:["เป็นต้นไม้ที่พระพุทธเจ้าประสูติใต้ต้นนั้น","เป็นต้นไม้ที่พระพุทธเจ้าตรัสรู้ใต้ต้นนั้น","เป็นต้นไม้ที่พระพุทธเจ้าปรินิพพาน","ไม่มีความสำคัญใด ๆ"],a:1},
+{q:"คำว่า \"พุทธ\" แปลว่าอะไร?",c:["ผู้รู้ ผู้ตื่น ผู้เบิกบาน","ผู้สร้าง","ผู้ปกครอง","ผู้มีอำนาจ"],a:0}
+];
+let bag = [];
+function refillBag(){ bag = QUESTIONS.map((_,i)=>i); for(let i=bag.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [bag[i],bag[j]]=[bag[j],bag[i]]; } }
+function nextQuestion(){ if(bag.length===0) refillBag(); const idx=bag.pop(); return {idx, ...QUESTIONS[idx]}; }
+
+/* =====================================================
+   AUDIO
+   ===================================================== */
+let actx=null, masterGain=null, muted=false, musicRunning=false;
+const SCALE=[392.0,440.0,493.88,587.33,659.25,587.33,493.88,440.0];
+function initAudio(){
+  if(actx) return;
+  try{
+    actx = new (window.AudioContext||window.webkitAudioContext)();
+    masterGain = actx.createGain();
+    masterGain.gain.value = 0.32;
+    masterGain.connect(actx.destination);
+    startMusic();
+  }catch(e){ /* audio unavailable */ }
+}
+function tone(freq,dur,type,vol,delay){
+  if(!actx||muted) return;
+  delay = delay||0; vol = vol===undefined?0.22:vol;
+  const t0 = actx.currentTime+delay;
+  const osc = actx.createOscillator();
+  const g = actx.createGain();
+  osc.type = type||'sine';
+  osc.frequency.value = freq;
+  g.gain.value = 0.0001;
+  osc.connect(g); g.connect(masterGain);
+  osc.start(t0);
+  g.gain.linearRampToValueAtTime(vol, t0+0.025);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+  osc.stop(t0+dur+0.03);
+}
+function playJump(){ tone(540,0.11,'triangle',0.18); tone(780,0.10,'triangle',0.13,0.05); }
+function playHit(){ tone(170,0.18,'sawtooth',0.22); tone(95,0.22,'sawtooth',0.18,0.05); }
+function playCorrect(){ tone(523.25,0.15,'sine',0.24); tone(659.25,0.15,'sine',0.2,0.12); tone(784,0.22,'sine',0.2,0.24); }
+function playWrong(){ tone(380,0.18,'triangle',0.2); tone(300,0.26,'triangle',0.18,0.14); }
+function playMerit(){ tone(900,0.09,'sine',0.1); }
+function startMusic(){
+  if(musicRunning) return;
+  musicRunning = true;
+  let i=0;
+  (function step(){
+    tone(SCALE[i%SCALE.length],0.55,'sine',0.045);
+    i++;
+    setTimeout(step,560);
+  })();
+}
+function toggleMute(){
+  muted = !muted;
+  document.getElementById('muteBtn').textContent = muted?'🔇':'🔊';
+}
+document.getElementById('muteBtn').addEventListener('click', toggleMute);
+
+/* =====================================================
+   CANVAS SETUP
+   ===================================================== */
+const stage = document.getElementById('stage');
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const W = 960, H = 540;
+const GROUND_Y = 420;
+
+function fitCanvas(){
+  const ratio = Math.min(window.devicePixelRatio||1, 2);
+  canvas.width = W*ratio;
+  canvas.height = H*ratio;
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+}
+window.addEventListener('resize', fitCanvas);
+fitCanvas();
+
+/* =====================================================
+   GAME STATE
+   ===================================================== */
+const GRAVITY = 0.85;
+const JUMP_V = -15.6;
+let state = 'start'; // start | playing | quiz | gameover
+let player = { x:108, y:GROUND_Y-64, w:46, h:64, vy:0, jumping:false, runFrame:0 };
+let obstacles = [];
+let distance = 0, gameSpeed = 6, nextSpawnAt = 260, bonus = 0, score = 0, lives = 3, dodgeCount = 0;
+let hitFlash = 0;
+let farOffset=0, midOffset=0, groundOffset=0;
+let particles = [];
+for(let i=0;i<26;i++){
+  particles.push({ x:Math.random()*W, y:Math.random()*H, r:1+Math.random()*2.2, sp:0.25+Math.random()*0.5, ph:Math.random()*Math.PI*2 });
+}
+
+function resetGame(){
+  obstacles = [];
+  distance = 0; gameSpeed = 6; nextSpawnAt = 260;
+  bonus = 0; score = 0; lives = 3; dodgeCount = 0;
+  player.y = GROUND_Y-player.h; player.vy = 0; player.jumping = false;
+  updateHUD();
+}
+function updateHUD(){
+  document.getElementById('scoreBox').innerHTML = score+'<span>คะแนน</span>';
+  lifeIcons.forEach((el,i)=> el.classList.toggle('lost', i>=lives) );
+}
+
+/* =====================================================
+   DRAWING HELPERS
+   ===================================================== */
+function drawSky(){
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#241248');
+  g.addColorStop(0.42,'#5b2a55');
+  g.addColorStop(0.72,'#d9622b');
+  g.addColorStop(1,'#f4c430');
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,W,H);
+  // sun glow
+  const sx=W*0.78, sy=H*0.40;
+  const sg = ctx.createRadialGradient(sx,sy,4,sx,sy,90);
+  sg.addColorStop(0,'rgba(255,238,200,0.95)');
+  sg.addColorStop(0.4,'rgba(246,217,138,0.45)');
+  sg.addColorStop(1,'rgba(246,217,138,0)');
+  ctx.fillStyle = sg;
+  ctx.fillRect(sx-90,sy-90,180,180);
+}
+
+function drawPagoda(x,baseY,scale,alpha){
+  ctx.save();
+  ctx.translate(x,baseY);
+  ctx.scale(scale,scale);
+  ctx.fillStyle = `rgba(30,14,46,${alpha})`;
+  // body
+  ctx.fillRect(-18,-60,36,60);
+  // tiers
+  function tier(yTop,wTop,h){
+    ctx.beginPath();
+    ctx.moveTo(-wTop,yTop+h);
+    ctx.lineTo(0,yTop);
+    ctx.lineTo(wTop,yTop+h);
+    ctx.closePath();
+    ctx.fill();
+  }
+  tier(-70,30,16);
+  tier(-92,22,16);
+  tier(-112,15,14);
+  // spire
+  ctx.fillRect(-2,-130,4,20);
+  ctx.beginPath();
+  ctx.arc(0,-132,4,0,Math.PI*2);
+  ctx.fillStyle = `rgba(232,182,75,${alpha+0.15})`;
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawTemples(offset){
+  const spacing = 230;
+  const start = -((offset)%spacing)-spacing;
+  for(let x=start; x<W+spacing; x+=spacing){
+    const idx = Math.round((x+offset)/spacing);
+    const scale = 0.85 + (Math.abs(idx)%3)*0.18;
+    drawPagoda(x, GROUND_Y-4, scale, 0.55);
+  }
+}
+
+function drawClouds(offset){
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  const spacing = 340;
+  const start = -((offset)%spacing)-spacing;
+  for(let x=start; x<W+spacing; x+=spacing){
+    const y = 70 + (Math.abs(Math.round(x/spacing))%3)*22;
+    ctx.beginPath();
+    ctx.ellipse(x,y,46,14,0,0,Math.PI*2);
+    ctx.ellipse(x+30,y+4,32,11,0,0,Math.PI*2);
+    ctx.ellipse(x-28,y+5,30,10,0,0,Math.PI*2);
+    ctx.fill();
+  }
+}
+
+function updateParticles(dt,speedFactor){
+  particles.forEach(p=>{
+    p.y -= p.sp*dt*speedFactor;
+    p.ph += 0.02*dt;
+    if(p.y<-5){ p.y = H+5; p.x = Math.random()*W; }
+  });
+}
+function drawParticles(){
+  particles.forEach(p=>{
+    const x = p.x + Math.sin(p.ph)*8;
+    ctx.beginPath();
+    ctx.fillStyle = 'rgba(246,217,138,0.85)';
+    ctx.shadowColor = 'rgba(246,217,138,0.9)';
+    ctx.shadowBlur = 6;
+    ctx.arc(x,p.y,p.r,0,Math.PI*2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  });
+}
+
+function drawGround(offset){
+  // path band
+  const g = ctx.createLinearGradient(0,GROUND_Y,0,H);
+  g.addColorStop(0,'#3a2a1c');
+  g.addColorStop(1,'#1c130c');
+  ctx.fillStyle = g;
+  ctx.fillRect(0,GROUND_Y,W,H-GROUND_Y);
+  // top edge glow line
+  ctx.fillStyle = 'rgba(232,182,75,0.55)';
+  ctx.fillRect(0,GROUND_Y,W,3);
+  // dashed running marks
+  ctx.fillStyle = 'rgba(246,217,138,0.18)';
+  const dashW=34, gapW=26, spacing=dashW+gapW;
+  const start = -((offset)%spacing)-spacing;
+  for(let x=start; x<W+spacing; x+=spacing){
+    ctx.fillRect(x, GROUND_Y+14, dashW, 5);
+  }
+  // pond reflection strip
+  const pg = ctx.createLinearGradient(0,GROUND_Y+60,0,H);
+  pg.addColorStop(0,'rgba(11,59,54,0.9)');
+  pg.addColorStop(1,'rgba(6,30,28,0.95)');
+  ctx.fillStyle = pg;
+  ctx.fillRect(0,GROUND_Y+60,W,H-(GROUND_Y+60));
+  ctx.strokeStyle='rgba(246,217,138,0.18)';
+  ctx.lineWidth=1;
+  for(let i=0;i<5;i++){
+    const y = GROUND_Y+70+i*12;
+    ctx.beginPath();
+    const ww=18;
+    for(let x=-((offset*0.6)%(ww*2));x<W;x+=ww*2){
+      ctx.moveTo(x,y);
+      ctx.quadraticCurveTo(x+ww/2,y-4,x+ww,y);
+    }
+    ctx.stroke();
+  }
+}
+
+function drawLotusBloom(cx,cy,size,petalColor,coreColor){
+  const petals=8;
+  for(let i=0;i<petals;i++){
+    const ang = (Math.PI*2/petals)*i;
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.rotate(ang);
+    ctx.beginPath();
+    ctx.ellipse(0,-size*0.55,size*0.34,size*0.62,0,0,Math.PI*2);
+    ctx.fillStyle = petalColor;
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.beginPath();
+  ctx.arc(cx,cy,size*0.34,0,Math.PI*2);
+  ctx.fillStyle = coreColor;
+  ctx.fill();
+}
+
+function drawObstacle(o){
+  const cx = o.x+o.w/2;
+  const stemBottom = GROUND_Y+2;
+  const bloomCy = o.y + o.h*0.42;
+  // stem & leaf
+  ctx.strokeStyle = '#2f6e4f';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(cx,stemBottom);
+  ctx.quadraticCurveTo(cx-6, (bloomCy+stemBottom)/2, cx, bloomCy+o.h*0.18);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(cx-o.w*0.32, stemBottom-6, o.w*0.42, 9, -0.25, 0, Math.PI*2);
+  ctx.fillStyle = '#2f6e4f';
+  ctx.fill();
+
+  if(o.cluster){
+    drawLotusBloom(cx-o.w*0.26, bloomCy+6, o.h*0.42, '#FFC1D9', '#F6D98A');
+    drawLotusBloom(cx+o.w*0.24, bloomCy+2, o.h*0.40, '#FF9EC0', '#F6D98A');
+    drawLotusBloom(cx, bloomCy-8, o.h*0.5, '#FFD7E8', '#F6D98A');
+  } else {
+    drawLotusBloom(cx, bloomCy, o.h*0.5, '#FFC1D9', '#F6D98A');
+  }
+}
+
+function drawStudent(p){
+  const bob = p.jumping ? 0 : Math.sin(p.runFrame)*3;
+  const cx = p.x+p.w/2, topY = p.y;
+  // shadow
+  const shrink = p.jumping ? Math.max(0.3, 1-((GROUND_Y-(p.y+p.h))/140)) : 1;
+  ctx.beginPath();
+  ctx.ellipse(cx, GROUND_Y+6, 22*shrink, 6*shrink, 0,0,Math.PI*2);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.fill();
+
+  ctx.save();
+  ctx.translate(0,bob*0.3);
+
+  // legs
+  ctx.fillStyle = '#1d2a52';
+  if(p.jumping){
+    ctx.fillRect(cx-15, topY+38, 12, 22);
+    ctx.fillRect(cx+3, topY+38, 12, 22);
+  } else {
+    const swing = Math.sin(p.runFrame)*14;
+    ctx.save(); ctx.translate(cx-7,topY+40); ctx.rotate(swing*0.045); ctx.fillRect(-6,0,12,24); ctx.restore();
+    ctx.save(); ctx.translate(cx+7,topY+40); ctx.rotate(-swing*0.045); ctx.fillRect(-6,0,12,24); ctx.restore();
+  }
+
+  // backpack
+  ctx.fillStyle = '#b23b2e';
+  ctx.fillRect(cx-22, topY+14, 11, 26);
+
+  // shorts
+  ctx.fillStyle = '#1d2a52';
+  ctx.fillRect(cx-15, topY+30, 30, 14);
+
+  // shirt
+  ctx.fillStyle = '#fbf3dd';
+  ctx.beginPath();
+  ctx.moveTo(cx-15,topY+12);
+  ctx.lineTo(cx+15,topY+12);
+  ctx.lineTo(cx+16,topY+34);
+  ctx.lineTo(cx-16,topY+34);
+  ctx.closePath();
+  ctx.fill();
+  // collar
+  ctx.fillStyle = '#1d2a52';
+  ctx.beginPath();
+  ctx.moveTo(cx-5,topY+12); ctx.lineTo(cx,topY+19); ctx.lineTo(cx+5,topY+12);
+  ctx.fill();
+
+  // arms
+  ctx.fillStyle = '#fbf3dd';
+  const armSwing = p.jumping ? -18 : Math.sin(p.runFrame+Math.PI)*10;
+  ctx.save(); ctx.translate(cx-15,topY+16); ctx.rotate(armSwing*0.05); ctx.fillRect(-5,0,9,20); ctx.restore();
+  ctx.save(); ctx.translate(cx+15,topY+16); ctx.rotate(-armSwing*0.05); ctx.fillRect(-4,0,9,20); ctx.restore();
+
+  // head
+  ctx.beginPath();
+  ctx.arc(cx, topY+2, 13, 0, Math.PI*2);
+  ctx.fillStyle = '#f1c39a';
+  ctx.fill();
+  // hair
+  ctx.fillStyle = '#241712';
+  ctx.beginPath();
+  ctx.arc(cx, topY-3, 13.5, Math.PI*1.05, Math.PI*1.95);
+  ctx.fill();
+  ctx.fillRect(cx-13, topY-4, 26, 7);
+  // eyes + smile
+  ctx.fillStyle = '#241712';
+  ctx.fillRect(cx+1, topY, 2, 3);
+  ctx.fillRect(cx+7, topY, 2, 3);
+  ctx.strokeStyle = '#241712';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(cx+4, topY+5, 3, 0.1, Math.PI-0.1);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/* =====================================================
+   GAME LOGIC
+   ===================================================== */
+function spawnObstacle(){
+  const cluster = Math.random() < 0.3;
+  const w = cluster ? 72+Math.random()*18 : 36+Math.random()*14;
+  const h = cluster ? 72+Math.random()*10 : 46+Math.random()*22;
+  obstacles.push({ x:W+20, y:GROUND_Y-h, w, h, hit:false, passed:false, cluster });
+}
+
+function updateGame(dt){
+  distance += gameSpeed*dt;
+  gameSpeed = Math.min(11.5, 6 + distance*0.00035);
+  if(distance >= nextSpawnAt){
+    spawnObstacle();
+    // ช่วงห่างของสิ่งกีดขวางแปรผันตามความเร็วปัจจุบัน เพื่อให้ "เวลา" ที่ผู้เล่นมีตอบสนองคงที่
+    // ไม่ว่าเกมจะเร่งความเร็วไปแค่ไหน สิ่งกีดขวางจะไม่ถี่/ติดกันเกินไป เล่นต่อไปได้เรื่อย ๆ
+    nextSpawnAt = distance + gameSpeed*(95 + Math.random()*70);
+  }
+
+  // player physics
+  player.vy += GRAVITY*dt;
+  player.y += player.vy*dt;
+  if(player.y >= GROUND_Y-player.h){
+    player.y = GROUND_Y-player.h;
+    player.vy = 0;
+    player.jumping = false;
+  }
+  if(!player.jumping) player.runFrame += 0.22*dt;
+
+  // obstacles
+  for(const o of obstacles) o.x -= gameSpeed*dt;
+  obstacles = obstacles.filter(o=> o.x+o.w > -30);
+
+  // collisions
+  for(const o of obstacles){
+    if(o.hit) continue;
+    const overlapX = player.x+10 < o.x+o.w-6 && player.x+player.w-10 > o.x+6;
+    const overlapY = player.y+player.h-8 > o.y+8;
+    if(overlapX && overlapY){
+      o.hit = true;
+      playHit();
+      hitFlash = 10;
+      triggerQuiz();
+      break;
+    } else if(!o.passed && o.x+o.w < player.x){
+      o.passed = true;
+      bonus += 5;
+      dodgeCount++;
+      if(dodgeCount%3===0) playMerit();
+    }
+  }
+
+  score = Math.floor(distance/10) + bonus;
+  updateHUD();
+}
+
+function jump(){
+  if(state==='start'){ startGame(); return; }
+  if(state==='playing' && !player.jumping){
+    player.jumping = true;
+    player.vy = JUMP_V;
+    playJump();
+  }
+}
+
+function triggerQuiz(){
+  state = 'quiz';
+  const q = nextQuestion();
+  renderQuiz(q);
+  showPanel('quizScreen');
+}
+
+const LABELS = ['ก','ข','ค','ง'];
+function renderQuiz(q){
+  document.getElementById('questionText').textContent = q.q;
+  const wrap = document.getElementById('choices');
+  wrap.innerHTML = '';
+  const feedback = document.getElementById('feedback');
+  feedback.textContent = '';
+  feedback.className = '';
+  document.getElementById('continueBtn').style.display = 'none';
+
+  q.c.forEach((choiceText,i)=>{
+    const btn = document.createElement('button');
+    btn.className = 'choiceBtn';
+    btn.innerHTML = `<span class="tag">${LABELS[i]}.</span><span>${choiceText}</span>`;
+    btn.addEventListener('click', ()=> handleAnswer(i,q,wrap));
+    wrap.appendChild(btn);
+  });
+}
+
+function handleAnswer(selectedIdx,q,wrap){
+  const buttons = wrap.querySelectorAll('.choiceBtn');
+  buttons.forEach(b=> b.disabled = true);
+  const feedback = document.getElementById('feedback');
+  if(selectedIdx === q.a){
+    bonus += 15;
+    playCorrect();
+    buttons[selectedIdx].classList.add('correct');
+    feedback.textContent = 'ถูกต้อง! ได้บุญเพิ่ม 🪷';
+    feedback.className = 'success';
+  } else {
+    lives -= 1;
+    playWrong();
+    buttons[selectedIdx].classList.add('wrong');
+    buttons[q.a].classList.add('correct');
+    feedback.textContent = 'ยังไม่ถูกต้อง คำตอบที่ถูกคือ ข้อ '+LABELS[q.a];
+    feedback.className = 'fail';
+    updateHUD();
+  }
+  document.getElementById('continueBtn').style.display = 'inline-block';
+}
+
+document.getElementById('continueBtn').addEventListener('click', ()=>{
+  hidePanel('quizScreen');
+  if(lives<=0){
+    endGame();
+  } else {
+    obstacles = obstacles.filter(o=>!o.hit);
+    obstacles.forEach(o=> o.x += 170);
+    state = 'playing';
+  }
+});
+
+function endGame(){
+  state = 'gameover';
+  document.getElementById('finalScore').textContent = score;
+  showPanel('gameoverScreen');
+}
+
+function startGame(){
+  initAudio();
+  resetGame();
+  hidePanel('startScreen');
+  state = 'playing';
+}
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('restartBtn').addEventListener('click', ()=>{
+  resetGame();
+  hidePanel('gameoverScreen');
+  state = 'playing';
+});
+
+function showPanel(id){ document.getElementById(id).classList.remove('hidden'); }
+function hidePanel(id){ document.getElementById(id).classList.add('hidden'); }
+
+/* =====================================================
+   INPUT
+   ===================================================== */
+window.addEventListener('keydown', e=>{
+  if(e.code==='Space' || e.code==='ArrowUp'){
+    e.preventDefault();
+    jump();
+  }
+});
+canvas.addEventListener('pointerdown', jump);
+document.getElementById('jumpBtn').addEventListener('click', jump);
+
+/* =====================================================
+   MAIN LOOP
+   ===================================================== */
+let lastTs = 0;
+function loop(ts){
+  const dt = lastTs ? Math.min(2, (ts-lastTs)/16.6667) : 1;
+  lastTs = ts;
+
+  const bgSpeed = state==='playing' ? gameSpeed : 1.4;
+  farOffset += bgSpeed*0.15*dt;
+  midOffset += bgSpeed*0.35*dt;
+  if(state==='playing') groundOffset += bgSpeed*dt; else groundOffset += 1.4*dt;
+  updateParticles(dt, state==='playing' ? 1 : 0.6);
+
+  if(state==='playing') updateGame(dt);
+  if(hitFlash>0) hitFlash -= dt;
+
+  render();
+  requestAnimationFrame(loop);
+}
+
+function render(){
+  ctx.clearRect(0,0,W,H);
+  drawSky();
+  drawTemples(farOffset);
+  drawClouds(midOffset);
+  drawParticles();
+  drawGround(groundOffset);
+  for(const o of obstacles) drawObstacle(o);
+  drawStudent(player);
+  if(hitFlash>0){
+    ctx.fillStyle = `rgba(255,255,255,${Math.max(0,hitFlash/14)})`;
+    ctx.fillRect(0,0,W,H);
+  }
+}
+
+updateHUD();
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>
